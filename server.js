@@ -652,6 +652,10 @@ app.post("/api/students/:id/face-enrollment", async (req, res) => {
 
 app.post("/api/face-match", async (req, res) => {
     const descriptor = req.body?.descriptor;
+        return res.status(410).json({
+        matched: false,
+        message: "Automatic face matching is disabled."
+    });
 
     if (
         !Array.isArray(descriptor) ||
