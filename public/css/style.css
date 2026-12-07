@@ -1573,3 +1573,293 @@ body {
     margin: 0 auto 18px;
     background: transparent;
 }
+/* Emergency Headcount page */
+.emergency-page {
+    color: #2b171b;
+}
+
+.emergency-eyebrow {
+    color: #8a1c32 !important;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1.2px;
+    margin-bottom: 8px !important;
+}
+
+.emergency-notice {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 16px 18px;
+    margin-bottom: 22px;
+    background: #fff7e8;
+    border: 1px solid #f0d8a8;
+    border-left: 5px solid #c58a28;
+    border-radius: 10px;
+    color: #684b19;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.emergency-notice strong {
+    font-size: 14px;
+}
+
+.emergency-controls {
+    display: flex;
+    align-items: end;
+    justify-content: space-between;
+    gap: 18px;
+}
+
+.emergency-section-group {
+    flex: 1;
+    max-width: 420px;
+}
+
+.emergency-section-group select {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid #ddd;
+    border-radius: 7px;
+    background: white;
+    font-size: 14px;
+}
+
+.emergency-session-actions {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.emergency-session-actions button:disabled,
+.emergency-row-actions button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    transform: none;
+}
+
+.emergency-help {
+    margin-top: 13px;
+    color: #777;
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.emergency-help.error-text {
+    color: #a21d36;
+}
+
+.emergency-session-badge,
+.emergency-planned-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 7px 11px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.emergency-session-badge.inactive {
+    background: #f1f1f1;
+    color: #666;
+}
+
+.emergency-session-badge.active {
+    background: #e8f5ec;
+    color: #287542;
+}
+
+.emergency-planned-badge {
+    background: #f4e9eb;
+    color: #5a1020;
+}
+
+.emergency-stats {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    margin-bottom: 25px;
+}
+
+.emergency-stats .summary-card {
+    min-width: 0;
+}
+
+.emergency-accounted-card strong {
+    color: #287542;
+}
+
+.emergency-review-card strong {
+    color: #99620a;
+}
+
+.emergency-camera-placeholder {
+    min-height: 235px;
+    padding: 28px;
+    border: 1px dashed #cbb9bd;
+    border-radius: 12px;
+    background: #faf7f8;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+}
+
+.emergency-camera-icon {
+    width: 65px;
+    height: 65px;
+    margin-bottom: 13px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: #f0e3e6;
+    font-size: 28px;
+}
+
+.emergency-camera-placeholder h3 {
+    margin-bottom: 8px;
+    color: #5a1020;
+}
+
+.emergency-camera-placeholder p {
+    max-width: 520px;
+    color: #777;
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.emergency-camera-placeholder span {
+    margin-top: 12px;
+    color: #8a1c32;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.emergency-roster-header {
+    flex-wrap: wrap;
+}
+
+.emergency-legend {
+    display: flex;
+    gap: 18px;
+    flex-wrap: wrap;
+    margin: 0 0 14px;
+    color: #777;
+    font-size: 11px;
+}
+
+.emergency-legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.legend-dot {
+    width: 9px;
+    height: 9px;
+    display: inline-block;
+    border-radius: 50%;
+}
+
+.legend-dot.accounted { background: #398653; }
+.legend-dot.verify { background: #d39a32; }
+.legend-dot.waiting { background: #9a9a9a; }
+
+.emergency-status {
+    display: inline-block;
+    padding: 5px 9px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.emergency-status.accounted {
+    background: #e8f5ec;
+    color: #287542;
+}
+
+.emergency-status.verify {
+    background: #fff2d9;
+    color: #8b5d0a;
+}
+
+.emergency-status.waiting {
+    background: #eeeeee;
+    color: #666;
+}
+
+.emergency-row-actions {
+    min-width: 250px;
+}
+
+.emergency-row-actions .mini-action {
+    margin: 2px 3px 2px 0;
+    padding: 7px 9px;
+    border-radius: 6px;
+    font-size: 10px;
+    font-weight: 700;
+}
+
+.emergency-row-actions .accounted-action {
+    background: #e8f5ec;
+    color: #287542;
+}
+
+.emergency-row-actions .verify-action {
+    background: #fff2d9;
+    color: #8b5d0a;
+}
+
+.emergency-row-actions .reset-action {
+    background: #eeeeee;
+    color: #555;
+}
+
+.emergency-empty {
+    padding: 28px !important;
+    color: #888 !important;
+    text-align: center;
+}
+
+.emergency-action-icon {
+    background: #fff0e7;
+}
+
+@media (max-width: 900px) {
+    .emergency-stats {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .emergency-controls {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .emergency-section-group {
+        max-width: none;
+    }
+}
+
+@media (max-width: 600px) {
+    .emergency-stats {
+        grid-template-columns: 1fr;
+    }
+
+    .emergency-session-actions {
+        flex-direction: column;
+    }
+
+    .emergency-session-actions button {
+        width: 100%;
+    }
+
+    .emergency-legend {
+        flex-direction: column;
+        gap: 8px;
+    }
+}

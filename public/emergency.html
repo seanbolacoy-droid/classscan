@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ClassScan | Emergency Headcount</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <main class="page-container emergency-page">
+        <div class="page-header">
+            <div>
+                <p class="emergency-eyebrow">CLASSSCAN • EMERGENCY ACCOUNTING</p>
+                <h1>Emergency Headcount</h1>
+                <p>Review and account for students by section during an emergency.</p>
+            </div>
+            <a href="website.html" class="back-button">← Back to Dashboard</a>
+        </div>
+
+        <div class="emergency-notice" role="note">
+            <strong>Prototype mode</strong>
+            <span>This page currently supports roster review and administrator-entered verification. It does not perform automatic face recognition or save emergency sessions to the database yet.</span>
+        </div>
+
+        <section class="page-card">
+            <div class="card-header">
+                <div>
+                    <h2>Start a Headcount Session</h2>
+                    <p class="section-description">Choose the section being accounted for.</p>
+                </div>
+                <span id="sessionBadge" class="emergency-session-badge inactive">No active session</span>
+            </div>
+
+            <div class="emergency-controls">
+                <div class="input-group emergency-section-group">
+                    <label for="sectionSelect">Class / Section</label>
+                    <select id="sectionSelect">
+                        <option value="">Loading sections...</option>
+                    </select>
+                </div>
+                <div class="emergency-session-actions">
+                    <button type="button" id="startSessionButton" class="maroon-button">Start Headcount</button>
+                    <button type="button" id="endSessionButton" class="danger-button" disabled>End Session</button>
+                </div>
+            </div>
+            <p id="sessionMessage" class="emergency-help" aria-live="polite">Load the student roster, then start a headcount session.</p>
+        </section>
+        <section class="emergency-stats">
+            <div class="summary-card">
+                <span>Faces Detected by Camera</span>
+                <strong id="cameraFacesSummary">0</strong>
+            </div>
+        </section>
+        <section class="emergency-stats">
+            <div class="summary-card">
+                <span>Students in Section</span>
+                <strong id="totalStudentsCount">0</strong>
+            </div>
+            <div class="summary-card emergency-accounted-card">
+                <span>Marked Accounted For</span>
+                <strong id="accountedCount">0</strong>
+            </div>
+            <div class="summary-card emergency-review-card">
+                <span>Needs Verification</span>
+                <strong id="verificationCount">0</strong>
+            </div>
+            <div class="summary-card">
+                <span>Not Yet Accounted For</span>
+                <strong id="unaccountedCount">0</strong>
+            </div>
+        </section>
+
+        
+<section class="page-card">
+    <div class="card-header">
+        <div>
+            <h2>Emergency Camera</h2>
+            <p class="section-description">
+                Camera preview and multiple-face detection for emergency headcount.
+            </p>
+        </div>
+        <span class="emergency-planned-badge">Camera integration</span>
+    </div>
+
+    <div style="width: 100%; max-width: 720px; margin: 0 auto;">
+        <div style="position: relative; width: 100%; background: #111; border-radius: 12px; overflow: hidden;">
+            <video
+                id="emergencyVideo"
+                autoplay
+                muted
+                playsinline
+                style="display: block; width: 100%; height: auto; min-height: 250px; object-fit: cover;">
+            </video>
+
+            <canvas
+                id="emergencyCanvas"
+                style="position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;">
+            </canvas>
+        </div>
+
+            <div class="emergency-session-actions" style="margin-top: 15px;">
+                <button type="button" id="startEmergencyCamera" class="maroon-button">
+                Start Camera
+                </button>
+
+                <button type="button" id="stopEmergencyCamera" class="danger-button" disabled>
+                Stop Camera
+                </button>
+            </div>
+
+                <p id="emergencyCameraStatus" class="emergency-help" role="status" aria-live="polite">
+                Camera is stopped.
+                </p>
+
+                <p id="emergencyDetectionStatus" class="emergency-help" role="status" aria-live="polite">
+                No faces detected yet.
+                </p>
+            </div>
+            <div class="emergency-help" style="margin-top: 10px;">
+                Faces currently detected:
+                <strong id="emergencyFaceCount">0</strong>
+            </div>
+        </section>
+
+
+        <section class="page-card">
+            <div class="card-header emergency-roster-header">
+                <div>
+                    <h2>Section Student Roster</h2>
+                    <p class="section-description">Update each student's headcount status after appropriate on-site verification.</p>
+                </div>
+                <input type="search" id="studentSearch" class="search-input" placeholder="Search student..." aria-label="Search students">
+            </div>
+
+            <div class="emergency-legend">
+                <span><i class="legend-dot accounted"></i> Accounted for</span>
+                <span><i class="legend-dot verify"></i> Needs verification</span>
+                <span><i class="legend-dot waiting"></i> Not yet accounted for</span>
+            </div>
+
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Student ID</th>
+                            <th>Student Name</th>
+                            <th>Section</th>
+                            <th>Headcount Status</th>
+                            <th>Administrator Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="emergencyRoster">
+                        <tr><td colspan="5" class="emergency-empty">Select a section to view its student roster.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <p id="rosterMessage" class="emergency-help" aria-live="polite"></p>
+        </section>
+
+        <footer>
+            <p>© 2026 ClassScan • Emergency Headcount Prototype</p>
+        </footer>
+    </main>
+    <script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.js"></script>
+    <script src="js/script.js"></script>
+    <script src="js/emergency.js"></script>
+</body>
+</html>

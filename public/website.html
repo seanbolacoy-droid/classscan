@@ -47,6 +47,11 @@
                 <span>📅</span>
                 Schedules
             </a>
+            
+            <a href="emergency.html" class="nav-link">
+                <span>🚨</span>
+                Emergency Headcount
+            </a>
 
         </nav>
 
@@ -246,6 +251,24 @@
 
                     </button>
                     <button
+                         onclick="location.href='emergency.html'"
+                         class="action-card emergency-action-card">
+
+                        <div class="action-icon emergency-action-icon">
+                            🚨
+                        </div>
+
+                        <div>
+                            <strong>Emergency Headcount</strong>
+                            <span>Account for students during emergencies</span>
+                        </div>
+
+                        <b>→</b>
+
+                    </button>
+
+
+                    <button
                          onclick="location.href='schedules.html'"
                          class="action-card">
 
@@ -367,7 +390,8 @@
     </main>
 
 
-    <script src="js/script.js"></script>
+   <script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.js"></script>
+<script src="js/script.js"></script>
 
 </body>
 </html>

@@ -5,9 +5,32 @@ const fs = require("fs");
 const multer = require("multer");
 const Tesseract = require("tesseract.js");
 const cron = require("node-cron");
+const bcrypt = require("bcryptjs");
+const jwt = require("jsonwebtoken");
+const cookieParser = require("cookie-parser");
 require("dotenv").config();
 
 const app = express();
+
+app.get("/api/check-face-table", async (req, res) => {
+    try {
+        const [rows] = await db.execute(
+            "SHOW TABLES LIKE 'face_enrollments'"
+        );
+
+        res.json({
+            exists: rows.length > 0,
+            message: rows.length > 0
+                ? "Face enrollment table exists."
+                : "Face enrollment table does not exist."
+        });
+    } catch (error) {
+        console.error("Face table check failed:", error.message);
+        res.status(500).json({
+            message: "Could not check face enrollment table."
+        });
+    }
+});
 
 const upload = multer({
     storage: multer.memoryStorage(),
@@ -72,7 +95,33 @@ app.post("/api/schedules/recognize", (req, res) => {
 
 app.use(express.json({ limit: "20kb" }));
 app.use(express.urlencoded({ extended: true }));
+app.use(cookieParser());
 app.use(express.static(path.join(__dirname, "public")));
+
+function authenticateToken(req, res, next) {
+    const token = req.cookies.classscan_token;
+
+    if (!token) {
+        return res.status(401).json({
+            message: "Please log in first."
+        });
+    }
+
+    try {
+        const decoded = jwt.verify(
+            token,
+            process.env.JWT_SECRET
+        );
+
+        req.user = decoded;
+        next();
+
+    } catch (error) {
+        return res.status(401).json({
+            message: "Invalid or expired login session."
+        });
+    }
+}
 
 const db = mysql.createPool({
     host: process.env.DB_HOST,
@@ -80,10 +129,17 @@ const db = mysql.createPool({
     user: process.env.DB_USER,
     password: process.env.DB_PASSWORD,
     database: process.env.DB_NAME,
-    ssl: {
-    ca: process.env.AIVEN_CA_CERT?.replace(/\\n/g, "\n"),
+
+    ...(process.env.DB_HOST?.includes("aivencloud.com")
+        ? {
+            
+ssl: {
+    ca: fs.readFileSync(path.join(__dirname, "certs", "aiven-ca.pem")),
     rejectUnauthorized: true
-},
+}
+        }
+        : {}),
+
     waitForConnections: true,
     connectionLimit: 10,
     queueLimit: 0
@@ -113,6 +169,197 @@ async function createSectionSchedulesTable() {
         );
     }
 }
+
+
+// ==========================================
+// CLASSSCAN ACCOUNT REGISTRATION
+// ==========================================
+
+app.post("/api/register", async (req, res) => {
+    const { fullName, username, email, password } = req.body;
+
+    if (
+        typeof fullName !== "string" ||
+        typeof username !== "string" ||
+        typeof email !== "string" ||
+        typeof password !== "string"
+    ) {
+        return res.status(400).json({
+            message: "Please complete all required fields."
+        });
+    }
+
+    const cleanFullName = fullName.trim();
+    const cleanUsername = username.trim();
+    const cleanEmail = email.trim().toLowerCase();
+
+    if (!cleanFullName || !cleanUsername || !cleanEmail || !password) {
+        return res.status(400).json({
+            message: "All fields are required."
+        });
+    }
+
+    if (cleanFullName.length > 150) {
+        return res.status(400).json({
+            message: "Full name is too long."
+        });
+    }
+
+    if (cleanUsername.length < 3 || cleanUsername.length > 100) {
+        return res.status(400).json({
+            message: "Username must be between 3 and 100 characters."
+        });
+    }
+
+    if (
+        cleanEmail.length > 255 ||
+        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)
+    ) {
+        return res.status(400).json({
+            message: "Please enter a valid email address."
+        });
+    }
+
+    if (
+        password.length < 8 ||
+        Buffer.byteLength(password, "utf8") > 72
+    ) {
+        return res.status(400).json({
+            message: "Password must be at least 8 characters and no more than 72 bytes."
+        });
+    }
+
+    try {
+        const passwordHash = await bcrypt.hash(password, 12);
+
+        const [result] = await db.execute(
+            `INSERT INTO users
+                (full_name, username, email, password_hash)
+             VALUES (?, ?, ?, ?)`,
+            [
+                cleanFullName,
+                cleanUsername,
+                cleanEmail,
+                passwordHash
+            ]
+        );
+
+        return res.status(201).json({
+            success: true,
+            message: "Account created successfully!",
+            userId: result.insertId
+        });
+
+    } catch (error) {
+        if (error.code === "ER_DUP_ENTRY") {
+            return res.status(409).json({
+                message: "Username or email is already registered."
+            });
+        }
+
+        console.error("Registration error:", error.message);
+
+        return res.status(500).json({
+            message: "Could not create your account. Please try again."
+        });
+    }
+});
+
+app.post("/api/login", async (req, res) => {
+    const { username, password } = req.body;
+
+    if (
+        typeof username !== "string" ||
+        typeof password !== "string" ||
+        !username.trim() ||
+        !password
+    ) {
+        return res.status(400).json({
+            message: "Please enter your username and password."
+        });
+    }
+
+    if (!process.env.JWT_SECRET) {
+        return res.status(500).json({
+            message: "Authentication is not configured."
+        });
+    }
+
+    try {
+        const [rows] = await db.execute(
+            `SELECT id, full_name, username, email, password_hash
+             FROM users
+             WHERE username = ?
+             LIMIT 1`,
+            [username.trim()]
+        );
+
+        if (rows.length === 0) {
+            return res.status(401).json({
+                message: "Incorrect username or password."
+            });
+        }
+
+        const user = rows[0];
+
+        const passwordMatches = await bcrypt.compare(
+            password,
+            user.password_hash
+        );
+
+        if (!passwordMatches) {
+            return res.status(401).json({
+                message: "Incorrect username or password."
+            });
+        }
+
+        const token = jwt.sign(
+            { userId: user.id },
+            process.env.JWT_SECRET,
+            { expiresIn: "1d" }
+        );
+
+        res.cookie("classscan_token", token, {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === "production",
+            sameSite: "lax",
+            maxAge: 24 * 60 * 60 * 1000,
+            path: "/"
+        });
+
+        return res.json({
+            success: true,
+            message: "Login successful!",
+            user: {
+                id: user.id,
+                fullName: user.full_name,
+                username: user.username,
+                email: user.email
+            }
+        });
+
+    } catch (error) {
+        console.error("Login error:", error.message);
+
+        return res.status(500).json({
+            message: "Could not log in. Please try again."
+        });
+    }
+});
+
+app.post("/api/logout", (req, res) => {
+    res.clearCookie("classscan_token", {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax",
+        path: "/"
+    });
+
+    res.json({
+        success: true,
+        message: "Logged out successfully."
+    });
+});
 
 async function markAbsentStudents() {
     try {
@@ -195,6 +442,41 @@ app.get("/api/health", (req, res) => {
         status: "ok",
         message: "CLASSSCAN backend is running"
     });
+});
+
+app.get("/api/auth/me", authenticateToken, async (req, res) => {
+    try {
+        const [rows] = await db.execute(
+            `SELECT id, full_name, username, email
+             FROM users
+             WHERE id = ?
+             LIMIT 1`,
+            [req.user.userId]
+        );
+
+        if (rows.length === 0) {
+            return res.status(401).json({
+                message: "User account not found."
+            });
+        }
+
+        res.json({
+            authenticated: true,
+            user: {
+                id: rows[0].id,
+                fullName: rows[0].full_name,
+                username: rows[0].username,
+                email: rows[0].email
+            }
+        });
+
+    } catch (error) {
+        console.error("Session verification error:", error.message);
+
+        res.status(500).json({
+            message: "Could not verify login session."
+        });
+    }
 });
 
 app.get("/api/db-test", async (req, res) => {
@@ -367,6 +649,7 @@ app.post("/api/students/:id/face-enrollment", async (req, res) => {
     }
 });
 
+
 app.post("/api/face-match", async (req, res) => {
     const descriptor = req.body?.descriptor;
 
@@ -374,7 +657,9 @@ app.post("/api/face-match", async (req, res) => {
         !Array.isArray(descriptor) ||
         descriptor.length !== 128 ||
         !descriptor.every(
-            value => typeof value === "number" && Number.isFinite(value)
+            value =>
+                typeof value === "number" &&
+                Number.isFinite(value)
         )
     ) {
         return res.status(400).json({
@@ -383,17 +668,16 @@ app.post("/api/face-match", async (req, res) => {
     }
 
     try {
-        const [rows] = await db.query(
+        const [rows] = await db.execute(
             `SELECT
-             s.student_id AS studentId,
-             s.full_name AS studentName,
-             DATE_FORMAT(a.attendance_date, '%Y-%m-%d') AS attendanceDate,
-             a.attendance_time AS attendanceTime,
-             a.status
-             FROM attendance AS a
-             JOIN students AS s ON s.id = a.student_id
-             WHERE a.attendance_date = ?
-             ORDER BY a.attendance_time DESC`,
+                s.id AS id,
+                s.student_id AS studentId,
+                s.full_name AS studentName,
+                s.section AS section,
+                fe.face_descriptor AS faceDescriptor
+             FROM face_enrollments AS fe
+             JOIN students AS s
+                ON s.id = fe.student_id`
         );
 
         let bestMatch = null;
@@ -402,21 +686,35 @@ app.post("/api/face-match", async (req, res) => {
         for (const row of rows) {
             let savedDescriptor = row.faceDescriptor;
 
+            // MySQL may return JSON as a string.
             if (typeof savedDescriptor === "string") {
-                savedDescriptor = JSON.parse(savedDescriptor);
+                try {
+                    savedDescriptor = JSON.parse(savedDescriptor);
+                } catch {
+                    continue;
+                }
             }
 
+            // Skip invalid or incomplete saved descriptors.
             if (
                 !Array.isArray(savedDescriptor) ||
-                savedDescriptor.length !== 128
+                savedDescriptor.length !== 128 ||
+                !savedDescriptor.every(
+                    value =>
+                        typeof value === "number" &&
+                        Number.isFinite(value)
+                )
             ) {
                 continue;
             }
 
+            // Calculate Euclidean distance between the faces.
             let sum = 0;
 
             for (let i = 0; i < 128; i++) {
-                const difference = descriptor[i] - savedDescriptor[i];
+                const difference =
+                    descriptor[i] - savedDescriptor[i];
+
                 sum += difference * difference;
             }
 
@@ -428,6 +726,7 @@ app.post("/api/face-match", async (req, res) => {
             }
         }
 
+        // Keep the existing distance threshold.
         if (!bestMatch || bestDistance > 0.5) {
             return res.json({
                 matched: false,
@@ -435,7 +734,7 @@ app.post("/api/face-match", async (req, res) => {
             });
         }
 
-        res.json({
+        return res.json({
             matched: true,
             student: {
                 id: bestMatch.id,
@@ -444,11 +743,13 @@ app.post("/api/face-match", async (req, res) => {
                 section: bestMatch.section
             },
             distance: Number(bestDistance.toFixed(4)),
-            message: "Candidate match found. Verify before recording attendance."
+            message:
+                "Candidate match found. Verify before recording attendance."
         });
     } catch (error) {
         console.error("Face matching error:", error.message);
-        res.status(500).json({
+
+        return res.status(500).json({
             message: "Could not compare enrolled faces."
         });
     }
@@ -517,6 +818,224 @@ app.delete("/api/students/:id", async (req, res) => {
         });
     }
 });
+
+app.get("/api/emergency/sessions/active", authenticateToken, async (req, res) => {
+    try {
+        const section = String(req.query.section || "").trim();
+
+        if (!section) {
+            return res.status(400).json({ message: "Section is required." });
+        }
+
+        const [sessions] = await db.execute(
+            `SELECT id, section, started_at, ended_at, status
+             FROM emergency_sessions
+             WHERE section = ? AND status = 'active'
+             ORDER BY id DESC
+             LIMIT 1`,
+            [section]
+        );
+
+        if (!sessions.length) {
+            return res.json({ session: null, students: [] });
+        }
+
+        const session = sessions[0];
+
+        const [students] = await db.execute(
+            `SELECT
+                s.id,
+                s.student_id AS studentId,
+                s.full_name AS studentName,
+                s.section,
+                eh.status AS headcountStatus,
+                eh.marked_at AS markedAt
+             FROM emergency_headcount eh
+             INNER JOIN students s ON s.id = eh.student_id
+             WHERE eh.session_id = ?
+             ORDER BY s.full_name ASC`,
+            [session.id]
+        );
+
+        res.json({ session, students });
+    } catch (error) {
+        console.error("Emergency session retrieval failed:", error);
+        res.status(500).json({ message: "Failed to retrieve emergency session." });
+    }
+});
+
+app.post("/api/emergency/sessions", authenticateToken, async (req, res) => {
+    let connection;
+
+    try {
+        const section = String(req.body.section || "").trim();
+
+        if (!section) {
+            return res.status(400).json({ message: "Section is required." });
+        }
+
+        connection = await db.getConnection();
+        await connection.beginTransaction();
+
+        const [existingSessions] = await connection.execute(
+            `SELECT id
+             FROM emergency_sessions
+             WHERE section = ? AND status = 'active'
+             LIMIT 1
+             FOR UPDATE`,
+            [section]
+        );
+
+        if (existingSessions.length) {
+            await connection.rollback();
+            return res.status(409).json({
+                message: "An active emergency session already exists for this section."
+            });
+        }
+
+        const [studentRows] = await connection.execute(
+            "SELECT id FROM students WHERE section = ?",
+            [section]
+        );
+
+        if (!studentRows.length) {
+            await connection.rollback();
+            return res.status(404).json({
+                message: "No students were found in this section."
+            });
+        }
+
+        const [sessionResult] = await connection.execute(
+            `INSERT INTO emergency_sessions (section, status)
+             VALUES (?, 'active')`,
+            [section]
+        );
+
+        const sessionId = sessionResult.insertId;
+
+        await connection.execute(
+            `INSERT INTO emergency_headcount (session_id, student_id, status)
+             SELECT ?, id, 'unaccounted'
+             FROM students
+             WHERE section = ?`,
+            [sessionId, section]
+        );
+
+        await connection.commit();
+
+        res.status(201).json({
+            message: "Emergency headcount session started.",
+            session: {
+                id: sessionId,
+                section,
+                status: "active"
+            }
+        });
+    } catch (error) {
+        if (connection) await connection.rollback();
+
+        console.error("Emergency session creation failed:", error);
+        res.status(500).json({ message: "Failed to start emergency session." });
+    } finally {
+        if (connection) connection.release();
+    }
+});
+
+app.patch("/api/emergency/sessions/:sessionId/students/:studentId",
+    authenticateToken,
+    async (req, res) => {
+        try {
+            const sessionId = Number(req.params.sessionId);
+            const studentId = Number(req.params.studentId);
+            const status = String(req.body.status || "");
+
+            const allowedStatuses = ["unaccounted", "accounted", "verify"];
+
+            if (
+                !Number.isInteger(sessionId) || sessionId < 1 ||
+                !Number.isInteger(studentId) || studentId < 1 ||
+                !allowedStatuses.includes(status)
+            ) {
+                return res.status(400).json({
+                    message: "Invalid session, student, or headcount status."
+                });
+            }
+
+            const [result] = await db.execute(
+                `UPDATE emergency_headcount eh
+                 INNER JOIN emergency_sessions es
+                    ON es.id = eh.session_id
+                 INNER JOIN students s
+                    ON s.id = eh.student_id
+                 SET eh.status = ?, eh.marked_at = CURRENT_TIMESTAMP
+                 WHERE eh.session_id = ?
+                   AND eh.student_id = ?
+                   AND es.status = 'active'
+                   AND s.section = es.section`,
+                [status, sessionId, studentId]
+            );
+
+            if (result.affectedRows === 0) {
+                const [existing] = await db.execute(
+                    `SELECT eh.id
+                     FROM emergency_headcount eh
+                     INNER JOIN emergency_sessions es
+                        ON es.id = eh.session_id
+                     WHERE eh.session_id = ?
+                       AND eh.student_id = ?
+                       AND es.status = 'active'`,
+                    [sessionId, studentId]
+                );
+
+                if (!existing.length) {
+                    return res.status(404).json({
+                        message: "Active session or student record not found."
+                    });
+                }
+            }
+
+            res.json({ message: "Headcount status updated." });
+        } catch (error) {
+            console.error("Emergency status update failed:", error);
+            res.status(500).json({
+                message: "Failed to update headcount status."
+            });
+        }
+    }
+);
+
+app.post("/api/emergency/sessions/:sessionId/end",
+    authenticateToken,
+    async (req, res) => {
+        try {
+            const sessionId = Number(req.params.sessionId);
+
+            if (!Number.isInteger(sessionId) || sessionId < 1) {
+                return res.status(400).json({ message: "Invalid session ID." });
+            }
+
+            const [result] = await db.execute(
+                `UPDATE emergency_sessions
+                 SET status = 'ended', ended_at = CURRENT_TIMESTAMP
+                 WHERE id = ? AND status = 'active'`,
+                [sessionId]
+            );
+
+            if (result.affectedRows === 0) {
+                return res.status(404).json({
+                    message: "Active emergency session not found."
+                });
+            }
+
+            res.json({ message: "Emergency headcount session ended." });
+        } catch (error) {
+            console.error("Emergency session ending failed:", error);
+            res.status(500).json({
+                message: "Failed to end emergency session."
+            });
+        }
+    }
+);
 
 const PORT = Number(process.env.PORT || 3000);
 

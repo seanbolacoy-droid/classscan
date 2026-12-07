@@ -1,6 +1,19 @@
-
 node_modules/
 .env
 .env.*
 !.env.example
 .git/
+.vscode/
+
+*.sql
+*.session.*
+*.log
+
+*_backup.*
+*-backup.*
+server_backup.js
+server-check.txt
+emergency-copy.txt
+inspect-db.js
+test-schedule.png
+bcryptjs jsonwebtoken cookie-parserq

@@ -70,6 +70,18 @@
                 <p id="cameraStatus" role="status" aria-live="polite">
                     Camera not started.
                 </p>
+                
+                <p id="matchStatus" role="status" aria-live="polite">
+                    No students identified yet.
+                </p>
+
+            <div
+                    id="recognizedStudents"
+                    aria-live="polite"
+                    aria-label="Recognized students and attendance confirmation"
+                    style="width: 100%; max-width: 640px; margin: 16px 0;">
+            </div>
+
 
                 <button
                     type="button"
@@ -124,7 +136,6 @@
                     </thead>
 
                     <tbody id="attendancePageTable">
-                        <!-- Attendance records will appear here -->
                     </tbody>
                 </table>
             </div>
